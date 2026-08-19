@@ -226,3 +226,23 @@ MODEL_EVALUATION_CHANGE_THRESHOLD: float = 0.01
 # perd plus que ça de recall TruePositive -- la mission première du modèle
 # est de ne pas manquer de vraies menaces, un gain ailleurs ne compense pas.
 MODEL_EVALUATION_MAX_TP_RECALL_DROP: float = 0.03
+
+
+"""
+Model Pusher related constants start with MODEL_PUSHER VAR NAME
+"""
+
+MODEL_PUSHER_DIR_NAME: str = "model_pusher"
+MODEL_PUSHER_REPORT_FILE_NAME: str = "model_pusher_report.yaml"
+MODEL_PUSHER_ARTIFACT_FILE_NAME: str = "model_pusher_artifact.json"
+
+# Avant d'écraser best_model_file_path, l'ancien champion est déplacé ici
+# (nom horodaté) plutôt que perdu -- permet un rollback manuel si le nouveau
+# champion s'avère problématique malgré son acceptation par model_evaluation.
+BEST_MODEL_ARCHIVE_DIR_NAME: str = "archive"
+
+# Alias MLflow (pas un "stage", API dépréciée) pointé sur la version du
+# Model Registry correspondant au champion actuel -- best-effort, visible
+# dans l'UI MLflow sans avoir à lire le disque local.
+MODEL_PUSHER_MLFLOW_REGISTERED_MODEL_NAME: str = "soc_alert_classifier"
+MODEL_PUSHER_MLFLOW_CHAMPION_ALIAS: str = "champion"

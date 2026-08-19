@@ -9,6 +9,7 @@ from SOC.components.data_validation import DataValidation
 from SOC.components.data_transformation import DataTransformation
 from SOC.components.model_trainer import ModelTrainer
 from SOC.components.model_evaluation import ModelEvaluation
+from SOC.components.model_pusher import ModelPusher
 
 from SOC.entity.config_entity import (
     DataIngestionConfig,
@@ -16,6 +17,7 @@ from SOC.entity.config_entity import (
     DataTransformationConfig,
     ModelTrainerConfig,
     ModelEvaluationConfig,
+    ModelPusherConfig,
     training_pipeline_config,
 )
 
@@ -25,6 +27,7 @@ from SOC.entity.artifact_entity import (
     DataTransformationArtifact,
     ModelTrainerArtifact,
     ModelEvaluationArtifact,
+    ModelPusherArtifact,
 )
 
 from SOC.constants import (
@@ -33,6 +36,7 @@ from SOC.constants import (
     DATA_TRANSFORMATION_ARTIFACT_FILE_NAME,
     MODEL_TRAINER_ARTIFACT_FILE_NAME,
     MODEL_EVALUATION_ARTIFACT_FILE_NAME,
+    MODEL_PUSHER_ARTIFACT_FILE_NAME,
 )
 
 from SOC.utils.main_utils import save_artifact, load_artifact
@@ -45,6 +49,7 @@ class TrainPipeline:
         self.data_transformation_config = DataTransformationConfig()
         self.model_trainer_config = ModelTrainerConfig()
         self.model_evaluation_config = ModelEvaluationConfig()
+        self.model_pusher_config = ModelPusherConfig()
 
         self.checkpoint_dir = training_pipeline_config.checkpoint_dir
         self.data_ingestion_checkpoint = os.path.join(
@@ -61,6 +66,9 @@ class TrainPipeline:
         )
         self.model_evaluation_checkpoint = os.path.join(
             self.checkpoint_dir, MODEL_EVALUATION_ARTIFACT_FILE_NAME
+        )
+        self.model_pusher_checkpoint = os.path.join(
+            self.checkpoint_dir, MODEL_PUSHER_ARTIFACT_FILE_NAME
         )
 
     def start_data_ingestion(
@@ -274,6 +282,52 @@ class TrainPipeline:
         except Exception as e:
             raise SocException(e, sys) from e
 
+    def start_model_pusher(
+        self,
+        model_trainer_artifact: ModelTrainerArtifact,
+        model_evaluation_artifact: ModelEvaluationArtifact,
+        force_rerun: bool = False
+    ) -> ModelPusherArtifact:
+        """
+        Relance la publication seulement si force_rerun=True ou si aucun
+        checkpoint valide n'existe. Comme model_evaluation, ne dépend pas
+        d'un checkpoint model_trainer figé : réévalué à chaque nouveau
+        model_trainer_artifact pour ne jamais republier/archiver deux fois
+        le même modèle.
+        """
+        try:
+            if not force_rerun:
+                cached = load_artifact(self.model_pusher_checkpoint, ModelPusherArtifact)
+                if cached is not None and cached.source_model_file_path == model_trainer_artifact.trained_model_file_path:
+                    logging.info(
+                        "Model pusher : checkpoint réutilisé "
+                        f"({self.model_pusher_checkpoint})"
+                    )
+                    return cached
+
+            logging.info(
+                "Entered the start_model_pusher method of TrainPipeline class"
+            )
+
+            model_pusher = ModelPusher(
+                model_trainer_artifact=model_trainer_artifact,
+                model_evaluation_artifact=model_evaluation_artifact,
+                model_pusher_config=self.model_pusher_config,
+                model_trainer_config=self.model_trainer_config,
+            )
+            model_pusher_artifact = model_pusher.initiate_model_pusher()
+
+            save_artifact(model_pusher_artifact, self.model_pusher_checkpoint)
+
+            logging.info(
+                "Exited the start_model_pusher method of TrainPipeline class"
+            )
+
+            return model_pusher_artifact
+
+        except Exception as e:
+            raise SocException(e, sys) from e
+
     def run_pipeline(
         self,
         force_data_ingestion: bool = False,
@@ -281,6 +335,7 @@ class TrainPipeline:
         force_data_transformation: bool = False,
         force_model_trainer: bool = False,
         force_model_evaluation: bool = False,
+        force_model_pusher: bool = False,
     ) -> None:
         try:
             data_ingestion_artifact = self.start_data_ingestion(
@@ -341,9 +396,20 @@ class TrainPipeline:
                 )
             )
 
-            # model_pusher branché ici plus tard, avec le même principe :
-            # copie trained_model_file_path -> best_model_file_path si
-            # model_evaluation_artifact.is_model_accepted.
+            model_pusher_artifact = self.start_model_pusher(
+                model_trainer_artifact=model_trainer_artifact,
+                model_evaluation_artifact=model_evaluation_artifact,
+                force_rerun=force_model_pusher,
+            )
+
+            logging.info(
+                f"Pipeline model pusher OK : "
+                + (
+                    f"nouveau champion publié ({model_pusher_artifact.pushed_model_file_path})"
+                    if model_pusher_artifact.is_model_pushed
+                    else "rien publié (challenger non accepté)"
+                )
+            )
 
         except Exception as e:
             raise SocException(e, sys)

@@ -176,3 +176,28 @@ class ModelEvaluationConfig:
 
     change_threshold: float = MODEL_EVALUATION_CHANGE_THRESHOLD
     max_tp_recall_drop: float = MODEL_EVALUATION_MAX_TP_RECALL_DROP
+
+
+@dataclass
+class ModelPusherConfig:
+
+    model_pusher_dir: str = os.path.join(
+        training_pipeline_config.artifact_dir, MODEL_PUSHER_DIR_NAME
+    )
+
+    model_pusher_report_file_path: str = os.path.join(
+        model_pusher_dir, MODEL_PUSHER_REPORT_FILE_NAME
+    )
+
+    # Fixe (comme checkpoint_dir), PAS horodaté : le même emplacement que
+    # ModelEvaluationConfig.best_model_file_path -- c'est ce fichier que
+    # ModelPusher écrit et que ModelEvaluation lit au run suivant.
+    best_model_file_path: str = os.path.join(
+        ARTIFACT_DIR, BEST_MODEL_DIR_NAME, BEST_MODEL_FILE_NAME
+    )
+    archive_dir: str = os.path.join(
+        ARTIFACT_DIR, BEST_MODEL_DIR_NAME, BEST_MODEL_ARCHIVE_DIR_NAME
+    )
+
+    mlflow_registered_model_name: str = MODEL_PUSHER_MLFLOW_REGISTERED_MODEL_NAME
+    mlflow_champion_alias: str = MODEL_PUSHER_MLFLOW_CHAMPION_ALIAS

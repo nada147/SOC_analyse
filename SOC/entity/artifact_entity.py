@@ -65,3 +65,13 @@ class ModelEvaluationArtifact:
     best_model_metric: Optional[ClassificationMetricArtifact] = None
     rejection_reason: Optional[str] = None
     mlflow_run_id: Optional[str] = None
+
+
+@dataclass
+class ModelPusherArtifact:
+    is_model_pushed: bool
+    model_pusher_report_file_path: str
+    pushed_model_file_path: Optional[str] = None
+    archived_previous_model_file_path: Optional[str] = None
+    source_model_file_path: Optional[str] = None
+    mlflow_alias_set: bool = False
