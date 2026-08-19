@@ -1,5 +1,6 @@
 import os
 import sys
+import typing
 
 import numpy as np
 import dill
@@ -8,28 +9,85 @@ from pandas import DataFrame
 
 from SOC.exception import SocException
 from SOC.logger import logging
+import json
+import dataclasses
 
+
+def save_artifact(artifact, file_path: str) -> None:
+    """
+    Sauvegarde un artefact (dataclass) en JSON à un emplacement fixe,
+    pour permettre de le recharger sans relancer l'étape.
+    """
+    try:
+        os.makedirs(os.path.dirname(file_path), exist_ok=True)
+        with open(file_path, "w") as f:
+            json.dump(dataclasses.asdict(artifact), f, indent=2, default=str)
+    except Exception as e:
+        raise SocException(e, sys) from e
+
+
+def load_artifact(file_path: str, artifact_class):
+    """
+    Recharge un artefact précédemment sauvegardé, et vérifie que
+    les fichiers qu'il référence existent toujours sur disque.
+    Retourne None si le checkpoint est absent ou invalide.
+
+    Reconstruit aussi les champs dont le type déclaré est lui-même une
+    dataclass (ex. ModelTrainerArtifact.train_metric_artifact ->
+    ClassificationMetricArtifact) : json.load ne renvoie qu'un dict brut pour
+    ces champs, `artifact_class(**data)` se contenterait sinon d'assigner ce
+    dict là où le reste du code attend une instance.
+    """
+    try:
+        if not os.path.exists(file_path):
+            return None
+
+        with open(file_path, "r") as f:
+            data = json.load(f)
+
+        type_hints = typing.get_type_hints(artifact_class)
+        for artifact_field in dataclasses.fields(artifact_class):
+            field_type = type_hints.get(artifact_field.name)
+            if dataclasses.is_dataclass(field_type) and isinstance(data.get(artifact_field.name), dict):
+                data[artifact_field.name] = field_type(**data[artifact_field.name])
+
+        artifact = artifact_class(**data)
+
+        # Vérifie que chaque champ *_file_path référencé existe toujours
+        for field_name, value in dataclasses.asdict(artifact).items():
+            if field_name.endswith("_file_path") and value is not None:
+                if not os.path.exists(value):
+                    logging.warning(
+                        f"Checkpoint invalide : {value} n'existe plus. "
+                        f"Réexécution nécessaire."
+                    )
+                    return None
+
+        return artifact
+
+    except Exception as e:
+        raise SocException(e, sys) from e
 
 def read_yaml_file(file_path: str) -> dict:
     try:
         with open(file_path, "rb") as yaml_file:
             return yaml.safe_load(yaml_file)
-
     except Exception as e:
         raise SocException(e, sys) from e
 
 
 def write_yaml_file(file_path: str, content: object, replace: bool = False) -> None:
     try:
-        if replace:
-            if os.path.exists(file_path):
-                os.remove(file_path)
+        if replace and os.path.exists(file_path):
+            os.remove(file_path)
+
         os.makedirs(os.path.dirname(file_path), exist_ok=True)
+
         with open(file_path, "w") as file:
             yaml.dump(content, file)
+
     except Exception as e:
         raise SocException(e, sys) from e
-    
 
 
 
@@ -145,3 +203,6 @@ def load_dataframe(file_path: str) -> DataFrame:
 
     except Exception as e:
         raise SocException(e, sys) from e
+
+
+

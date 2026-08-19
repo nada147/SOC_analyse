@@ -1,0 +1,90 @@
+columns:
+  - Id: int64
+  - OrgId: int64
+  - IncidentId: int64
+  - AlertId: int64
+  - Timestamp: object
+  - DetectorId: int64
+  - AlertTitle: int64
+  - Category: object
+  - MitreTechniques: object
+  - IncidentGrade: object
+  - ActionGrouped: object
+  - ActionGranular: object
+  - EntityType: object
+  - EvidenceRole: object
+  - DeviceId: int64
+  - Sha256: int64
+  - IpAddress: int64
+  - Url: int64
+  - AccountSid: int64
+  - AccountUpn: int64
+  - AccountObjectId: int64
+  - AccountName: int64
+  - DeviceName: int64
+  - NetworkMessageId: int64
+  - EmailClusterId: float64
+  - RegistryKey: int64
+  - RegistryValueName: int64
+  - RegistryValueData: int64
+  - ApplicationId: int64
+  - ApplicationName: int64
+  - OAuthApplicationId: int64
+  - ThreatFamily: object
+  - FileName: int64
+  - FolderPath: int64
+  - ResourceIdName: int64
+  - ResourceType: object
+  - Roles: object
+  - OSFamily: int64
+  - OSVersion: int64
+  - AntispamDirection: object
+  - SuspicionLevel: object
+  - LastVerdict: object
+  - CountryCode: int64
+  - State: int64
+  - City: int64
+
+numerical_columns:
+  - DeviceId
+  - Sha256
+  - IpAddress
+  - Url
+  - AccountSid
+  - AccountUpn
+  - AccountObjectId
+  - AccountName
+  - DeviceName
+  - NetworkMessageId
+  - RegistryKey
+  - RegistryValueName
+  - RegistryValueData
+  - ApplicationId
+  - ApplicationName
+  - OAuthApplicationId
+  - FileName
+  - FolderPath
+  - ResourceIdName
+  - OSFamily
+  - OSVersion
+  - CountryCode
+  - State
+  - City
+
+categorical_columns:
+  - Category
+  - MitreTechniques
+  - ActionGrouped
+  - ActionGranular
+  - EntityType
+  - EvidenceRole
+  - ThreatFamily
+  - ResourceType
+  - Roles
+  - AntispamDirection
+  - SuspicionLevel
+  - LastVerdict
+
+target_column: IncidentGrade
+
+drift_report_threshold: 0.05

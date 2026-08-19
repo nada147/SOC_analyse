@@ -9,9 +9,10 @@ scikit-learn
 imblearn
 xgboost
 catboost
+lightgbm
 pymongo
 from_root
-evidently==0.2.8
+evidently==0.7.14
 dill
 PyYAML
 neuro_mf
@@ -24,6 +25,10 @@ jinja2
 python-multipart
 azure-storage-blob
 azure-identity
-sqlalchemy 
+sqlalchemy
 psycopg2-binary
+mlflow
+optuna
+optuna-integration
+shap
 -e .

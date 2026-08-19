@@ -216,3 +216,11 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Large data files / generated pipeline artifacts (should not be versioned in git)
+*.parquet
+artifact/
+mlruns/
+mlflow.db
+*.npy
+notebook/*.parquet
