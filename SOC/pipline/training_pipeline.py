@@ -8,12 +8,14 @@ from SOC.components.data_ingestion import DataIngestion
 from SOC.components.data_validation import DataValidation
 from SOC.components.data_transformation import DataTransformation
 from SOC.components.model_trainer import ModelTrainer
+from SOC.components.model_evaluation import ModelEvaluation
 
 from SOC.entity.config_entity import (
     DataIngestionConfig,
     DataValidationConfig,
     DataTransformationConfig,
     ModelTrainerConfig,
+    ModelEvaluationConfig,
     training_pipeline_config,
 )
 
@@ -22,6 +24,7 @@ from SOC.entity.artifact_entity import (
     DataValidationArtifact,
     DataTransformationArtifact,
     ModelTrainerArtifact,
+    ModelEvaluationArtifact,
 )
 
 from SOC.constants import (
@@ -29,6 +32,7 @@ from SOC.constants import (
     DATA_VALIDATION_ARTIFACT_FILE_NAME,
     DATA_TRANSFORMATION_ARTIFACT_FILE_NAME,
     MODEL_TRAINER_ARTIFACT_FILE_NAME,
+    MODEL_EVALUATION_ARTIFACT_FILE_NAME,
 )
 
 from SOC.utils.main_utils import save_artifact, load_artifact
@@ -40,6 +44,7 @@ class TrainPipeline:
         self.data_validation_config = DataValidationConfig()
         self.data_transformation_config = DataTransformationConfig()
         self.model_trainer_config = ModelTrainerConfig()
+        self.model_evaluation_config = ModelEvaluationConfig()
 
         self.checkpoint_dir = training_pipeline_config.checkpoint_dir
         self.data_ingestion_checkpoint = os.path.join(
@@ -53,6 +58,9 @@ class TrainPipeline:
         )
         self.model_trainer_checkpoint = os.path.join(
             self.checkpoint_dir, MODEL_TRAINER_ARTIFACT_FILE_NAME
+        )
+        self.model_evaluation_checkpoint = os.path.join(
+            self.checkpoint_dir, MODEL_EVALUATION_ARTIFACT_FILE_NAME
         )
 
     def start_data_ingestion(
@@ -221,12 +229,58 @@ class TrainPipeline:
         except Exception as e:
             raise SocException(e, sys) from e
 
+    def start_model_evaluation(
+        self,
+        data_validation_artifact: DataValidationArtifact,
+        model_trainer_artifact: ModelTrainerArtifact,
+        force_rerun: bool = False
+    ) -> ModelEvaluationArtifact:
+        """
+        Relance l'évaluation seulement si force_rerun=True ou si aucun
+        checkpoint valide n'existe. Ne dépend PAS du checkpoint model_trainer :
+        un nouveau model_trainer_artifact (juste produit ou rechargé) doit
+        toujours être réévalué contre le champion actuel.
+        """
+        try:
+            if not force_rerun:
+                cached = load_artifact(self.model_evaluation_checkpoint, ModelEvaluationArtifact)
+                if cached is not None and cached.trained_model_file_path == model_trainer_artifact.trained_model_file_path:
+                    logging.info(
+                        "Model evaluation : checkpoint réutilisé "
+                        f"({self.model_evaluation_checkpoint})"
+                    )
+                    return cached
+
+            logging.info(
+                "Entered the start_model_evaluation method of TrainPipeline class"
+            )
+
+            model_evaluation = ModelEvaluation(
+                data_validation_artifact=data_validation_artifact,
+                model_trainer_artifact=model_trainer_artifact,
+                model_evaluation_config=self.model_evaluation_config,
+                model_trainer_config=self.model_trainer_config,
+            )
+            model_evaluation_artifact = model_evaluation.initiate_model_evaluation()
+
+            save_artifact(model_evaluation_artifact, self.model_evaluation_checkpoint)
+
+            logging.info(
+                "Exited the start_model_evaluation method of TrainPipeline class"
+            )
+
+            return model_evaluation_artifact
+
+        except Exception as e:
+            raise SocException(e, sys) from e
+
     def run_pipeline(
         self,
         force_data_ingestion: bool = False,
         force_data_validation: bool = False,
         force_data_transformation: bool = False,
         force_model_trainer: bool = False,
+        force_model_evaluation: bool = False,
     ) -> None:
         try:
             data_ingestion_artifact = self.start_data_ingestion(
@@ -271,7 +325,25 @@ class TrainPipeline:
                 f"test fp_recall={model_trainer_artifact.test_metric_artifact.fp_recall:.4f})"
             )
 
-            # model_evaluation / model_pusher branchés ici plus tard, avec le même principe
+            model_evaluation_artifact = self.start_model_evaluation(
+                data_validation_artifact=data_validation_artifact,
+                model_trainer_artifact=model_trainer_artifact,
+                force_rerun=force_model_evaluation,
+            )
+
+            logging.info(
+                f"Pipeline model evaluation OK : "
+                f"{'ACCEPTÉ' if model_evaluation_artifact.is_model_accepted else 'REFUSÉ'} "
+                f"(changed_score={model_evaluation_artifact.changed_score:.4f})"
+                + (
+                    f" -- {model_evaluation_artifact.rejection_reason}"
+                    if model_evaluation_artifact.rejection_reason else ""
+                )
+            )
+
+            # model_pusher branché ici plus tard, avec le même principe :
+            # copie trained_model_file_path -> best_model_file_path si
+            # model_evaluation_artifact.is_model_accepted.
 
         except Exception as e:
             raise SocException(e, sys)

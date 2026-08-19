@@ -156,3 +156,23 @@ class ModelTrainerConfig:
 
     mlflow_tracking_uri: str = MLFLOW_TRACKING_URI
     mlflow_experiment_name: str = MLFLOW_EXPERIMENT_NAME
+
+
+@dataclass
+class ModelEvaluationConfig:
+
+    model_evaluation_dir: str = os.path.join(
+        training_pipeline_config.artifact_dir, MODEL_EVALUATION_DIR_NAME
+    )
+
+    evaluation_report_file_path: str = os.path.join(
+        model_evaluation_dir, MODEL_EVALUATION_REPORT_FILE_NAME
+    )
+
+    # Fixe (comme checkpoint_dir), PAS horodaté : cf. constants.BEST_MODEL_DIR_NAME.
+    best_model_file_path: str = os.path.join(
+        ARTIFACT_DIR, BEST_MODEL_DIR_NAME, BEST_MODEL_FILE_NAME
+    )
+
+    change_threshold: float = MODEL_EVALUATION_CHANGE_THRESHOLD
+    max_tp_recall_drop: float = MODEL_EVALUATION_MAX_TP_RECALL_DROP

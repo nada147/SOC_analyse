@@ -52,3 +52,16 @@ class ModelTrainerArtifact:
     train_metric_artifact: ClassificationMetricArtifact
     test_metric_artifact: ClassificationMetricArtifact
     mlflow_run_id: Optional[str] = None
+
+
+@dataclass
+class ModelEvaluationArtifact:
+    is_model_accepted: bool
+    changed_score: float
+    trained_model_file_path: str
+    trained_model_metric: ClassificationMetricArtifact
+    evaluation_report_file_path: str
+    best_model_file_path: Optional[str] = None
+    best_model_metric: Optional[ClassificationMetricArtifact] = None
+    rejection_reason: Optional[str] = None
+    mlflow_run_id: Optional[str] = None

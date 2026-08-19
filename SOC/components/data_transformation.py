@@ -97,7 +97,8 @@ class DataTransformation:
     # 1. Agrégation evidence -> alerte
     # ------------------------------------------------------------------
 
-    def build_alert_level(self, file_path: str) -> DataFrame:
+    @staticmethod
+    def build_alert_level(file_path: str) -> DataFrame:
         """
         Method Name :
             build_alert_level
@@ -108,6 +109,11 @@ class DataTransformation:
             étroites (peu de colonnes à la fois) pour limiter l'empreinte
             mémoire sur un fichier pouvant compter plusieurs millions de
             lignes brutes.
+
+            @staticmethod : ne dépend d'aucun état d'instance -> réutilisable
+            directement (`DataTransformation.build_alert_level(path)`) par
+            ModelEvaluation pour reconstruire les alertes de test brutes, sans
+            avoir à instancier un DataTransformation complet pour ça.
 
         Output :
             DataFrame au niveau alerte, une ligne par (OrgId, IncidentId, AlertId).

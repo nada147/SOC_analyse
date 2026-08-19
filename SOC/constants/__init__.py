@@ -198,3 +198,31 @@ MODEL_TRAINER_SHAP_SAMPLE_SIZE: int = 2000
 
 MLFLOW_TRACKING_URI: str = "./mlruns"
 MLFLOW_EXPERIMENT_NAME: str = "soc-alert-classification"
+
+
+"""
+Model Evaluation related constants start with MODEL_EVALUATION VAR NAME
+"""
+
+MODEL_EVALUATION_DIR_NAME: str = "model_evaluation"
+MODEL_EVALUATION_REPORT_FILE_NAME: str = "model_evaluation_report.yaml"
+MODEL_EVALUATION_ARTIFACT_FILE_NAME: str = "model_evaluation_artifact.json"
+
+# Emplacement FIXE (comme CHECKPOINT_DIR_NAME), pas horodaté : c'est le
+# "modèle actuellement accepté" (champion), partagé entre runs successifs.
+# ModelEvaluation le LIT pour comparer ; ModelPusher (étape suivante) l'ÉCRIT
+# quand un nouveau modèle est accepté.
+BEST_MODEL_DIR_NAME: str = "best_model"
+BEST_MODEL_FILE_NAME: str = "model.pkl"
+
+# Marge minimale d'amélioration du score composite CONTRAINT (même critère
+# que ModelTrainer.apply_constraint_penalty) pour qu'un challenger remplace le
+# champion actuel. Évite d'accepter un modèle à peine différent -- bruit
+# d'entraînement (resampling, seed...) -- comme une vraie amélioration.
+MODEL_EVALUATION_CHANGE_THRESHOLD: float = 0.01
+
+# Garde-fou secondaire, spécifique au métier SOC : même si le score composite
+# global s'améliore, on ne remplace jamais le champion par un challenger qui
+# perd plus que ça de recall TruePositive -- la mission première du modèle
+# est de ne pas manquer de vraies menaces, un gain ailleurs ne compense pas.
+MODEL_EVALUATION_MAX_TP_RECALL_DROP: float = 0.03

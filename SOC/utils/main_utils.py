@@ -48,6 +48,14 @@ def load_artifact(file_path: str, artifact_class):
         type_hints = typing.get_type_hints(artifact_class)
         for artifact_field in dataclasses.fields(artifact_class):
             field_type = type_hints.get(artifact_field.name)
+
+            # Optional[SomeDataclass] (Union[SomeDataclass, None]) : on
+            # déballe l'Union pour retrouver le type dataclass sous-jacent.
+            if typing.get_origin(field_type) is typing.Union:
+                non_none = [a for a in typing.get_args(field_type) if a is not type(None)]
+                if len(non_none) == 1:
+                    field_type = non_none[0]
+
             if dataclasses.is_dataclass(field_type) and isinstance(data.get(artifact_field.name), dict):
                 data[artifact_field.name] = field_type(**data[artifact_field.name])
 
