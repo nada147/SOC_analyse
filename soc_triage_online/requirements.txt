@@ -1,0 +1,33 @@
+groq
+langgraph
+python-dotenv
+fastapi
+uvicorn
+requests
+
+# fpdf2 (not reportlab): neither was already installed, fpdf2 is the lighter dependency for the
+# simple, mostly-text report layout reports/pdf_report.py needs.
+fpdf2
+
+# The following pins are NOT arbitrary version choices: they match, package for package, the
+# exact pip freeze recorded by MLflow when Phase 1 (SOC/) fitted and pickled the production model
+# (mlruns/140422150069083516/303d5a92ec514d37b673d28fcd61822b/artifacts/model/requirements.txt --
+# training ran under Python 3.8.20). scikit-learn/numpy/scipy/pyarrow/pandas do not guarantee
+# cross-version unpickling, and lightgbm's native predict call can straight up crash (access
+# violation) across a version drift -- these pins are what let SOCModel.predict() (SOC/entity/
+# estimator.py, called from ml_client/) actually run in this Python 3.11 environment instead of
+# failing partway through with increasingly cryptic errors. Each was verified (isolated venv
+# install, then real conda env + a real single-alert predict() call + the full test suite) before
+# being pinned -- see project history for the exact failures each one fixed:
+#   scikit-learn 1.8.0 (unpinned) -> "'str' object has no attribute 'transform'" in ColumnTransformer
+#   pandas 3.0.5 (unpinned)       -> "Cannot specify both 'axis' and 'index'/'columns'" in drop_columns
+#   lightgbm 4.7.0 (unpinned)     -> native access violation inside LGBM_BoosterPredictForMat
+# numpy/scipy were never seen to fail outright, but are pinned alongside for the same reason:
+# untested drift against a native-extension-heavy stack (sklearn + lightgbm) that has already
+# broken twice from unpinned versions.
+numpy==1.24.4
+scipy==1.10.1
+pandas==2.0.3
+pyarrow==17.0.0
+scikit-learn==1.3.2
+lightgbm==4.6.0
